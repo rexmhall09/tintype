@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tintype</title>
+  <meta name="description" content="Parallel text diffusion in your browser. Pin words, leave blanks, and watch the rest develop all at once." />
+  <meta name="theme-color" content="#cbcdc9" />
+  <meta property="og:title" content="Tintype" />
+  <meta property="og:description" content="Parallel text diffusion in your browser. Pin words, leave blanks, and watch the rest develop all at once." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tintype.rexmhall.com" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 1h16l5 5v20l-5 5H8l-5-5V6z' fill='%23131110'/%3E%3Cpath d='M9 9h14v5h-1.2c-.3-2-1.200-3-3.200-3H17.500v11c0 1 .5 1.300 2 1.400V24h-7v-.6c1.500-.1 2-.4 2-1.400V11h-1.100c-2 0-2.900 1-3.200 3H9z' fill='%23efeee9'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500&family=Old+Standard+TT:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=7" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Tintype</h1>
+        <div class="status" id="statusWrap" role="status" aria-live="polite">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText">Loading…</span>
+          <button class="act hidden" id="btnRetryLoad" type="button">Retry</button>
+        </div>
+      </div>
+
+      <div class="pickers">
+        <label class="select-wrap" aria-label="Example template">
+          <select id="exampleSelect">
+            <option value="" selected disabled>Examples</option>
+            <option value="The rain stopped just before midnight. [32] Only the brass key remained on the table, still warm from her hand.">Fiction</option>
+            <option value="Silver frost along the windowpane,&#10;[24]&#10;until the morning breaks in gold.">Poetry</option>
+            <option value="In distributed systems, consensus protocols ensure that [26] even when individual nodes fail unexpectedly.">Technical</option>
+            <option value="First, the clock stopped. [20] Later, the fog rolled in from the harbor. [22] By morning, the street was empty.">Three anchors</option>
+          </select>
+        </label>
+
+        <label class="select-wrap" aria-label="Model size">
+          <select id="modelSelect">
+            <option value="pocket">Pocket · 150M</option>
+            <option value="portrait" selected>Portrait · 396M</option>
+            <option value="folio">Folio · 1B</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <main class="bench">
+      <div class="headrail">
+        <div class="views" role="tablist" aria-label="Editor views">
+          <button class="view-tab" id="tabCompose" role="tab" aria-selected="false" aria-controls="composeView" type="button">Write</button>
+          <button class="view-tab active" id="tabPlate" role="tab" aria-selected="true" aria-controls="plateView" type="button">Plate</button>
+        </div>
+        <div class="takeaway">
+          <button class="act" id="btnCopy" type="button">Copy</button>
+          <button class="act" id="btnExportPlate" type="button">Save PNG</button>
+        </div>
+      </div>
+
+      <section class="stage is-plate" id="plateFrame" aria-label="Writing surface">
+        <div class="stage-shadow" aria-hidden="true"><i></i></div>
+        <div class="stage-body">
+          <div class="iron" aria-hidden="true">
+            <canvas id="emulsionCanvas"></canvas>
+            <canvas id="veilCanvas"></canvas>
+            <canvas id="washCanvas"></canvas>
+          </div>
+
+          <div class="sheet hidden" id="composeView" role="tabpanel" aria-labelledby="tabCompose">
+            <textarea
+              id="draftInput"
+              spellcheck="true"
+              aria-label="Writing draft"
+              placeholder="Write here. Use [...] for a blank."
+            >The rain stopped just before midnight. [32] Only the brass key remained on the table, still warm from her hand.</textarea>
+          </div>
+
+          <div class="sheet" id="plateView" role="tabpanel" aria-labelledby="tabPlate">
+            <div class="plate-surface" id="plateSurface" aria-label="Developed text plate"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="caption">
+        <div class="caption-row hidden" id="captionCompose">
+          <div class="caption-main">
+            <span class="note" id="selectionIdle"><span id="composeNote"></span></span>
+            <div class="selection-bar hidden" id="selectionBar" role="toolbar" aria-label="Selection actions">
+              <button class="act" id="selContinue" type="button">Continue</button>
+              <button class="act" id="selRewrite" type="button">Rewrite</button>
+              <button class="act" id="selExpand" type="button">Expand</button>
+              <button class="act" id="selStartFrom" type="button">Start fresh</button>
+            </div>
+          </div>
+          <span class="figure" id="tokenBudget"></span>
+        </div>
+
+        <div class="caption-row" id="captionPlate">
+          <div class="caption-main">
+            <span class="note" id="waveReadout">Loading Portrait…</span>
+            <button class="act hidden" id="btnRestoreAll" type="button">Undo</button>
+          </div>
+          <span class="figure" id="timingReadout"></span>
+        </div>
+      </div>
+
+      <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+
+      <section class="actions" aria-label="Controls">
+        <div class="actions-left">
+          <button class="act hidden" id="btnInsertBlank" type="button">+ Blank</button>
+          <button class="act" id="btnSettings" type="button" aria-expanded="false" aria-controls="settingsDrawer">Settings</button>
+        </div>
+
+        <button class="shutter" id="btnDevelop" type="button" disabled>
+          <span class="develop-label">Develop</span>
+          <kbd id="kbdDevelop">⌘↵</kbd>
+        </button>
+      </section>
+
+      <section class="settings hidden" id="settingsDrawer" aria-label="Developing settings">
+        <label class="dial" for="exposureRange" title="Lower is calmer, higher is freer">
+          <span class="dial-head"><span>Exposure</span><output id="exposureVal" for="exposureRange">0.50</output></span>
+          <input type="range" id="exposureRange" min="0.30" max="1.10" step="0.05" value="0.50" style="--n:16" />
+        </label>
+        <label class="dial" for="wavesRange" title="How many passes to develop">
+          <span class="dial-head"><span>Waves</span><output id="wavesVal" for="wavesRange">16</output></span>
+          <input type="range" id="wavesRange" min="8" max="32" step="2" value="16" style="--n:12" />
+        </label>
+        <label class="dial" for="gapRange" title="Length of a [...] blank in tokens">
+          <span class="dial-head"><span>Blank</span><output id="gapVal" for="gapRange">32</output></span>
+          <input type="range" id="gapRange" min="10" max="96" step="2" value="32" style="--n:18" />
+        </label>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <a id="hfLink" href="https://huggingface.co/rexmhall09/tintype-portrait" target="_blank" rel="noopener">Hugging Face</a>
+      <a href="https://github.com/rexmhall09/tintype" target="_blank" rel="noopener">GitHub</a>
+    </footer>
+  </div>
+
+  <canvas id="exportCanvas" class="hidden"></canvas>
+  <script type="module" src="./app.js?v=7"></script>
+</body>
+</html>

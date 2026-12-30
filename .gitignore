@@ -1,0 +1,18 @@
+# Local build artifacts and large binaries (hosted on Hugging Face Hub)
+train_private/
+artifacts/
+release/
+docs/model/
+docs/model-portrait/
+docs/model-folio/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+*.egg-info/
+dist/
+build/
+.env
+.env.*
+*.jsonl
+.claude/
